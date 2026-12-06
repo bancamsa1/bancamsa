@@ -260,6 +260,18 @@
                             </div>
                         </div>
 
+                        <div class="grid sm:grid-cols-2 gap-4" id="tierRow">
+                            <div id="tierWrap">
+                                <label for="tierSelect" class="block text-xs font-bold text-silver mb-2">النوع / الحجم *</label>
+                                <select id="tierSelect" onchange="onTierSelectChange()" class="field"></select>
+                            </div>
+                            <div id="qtyWrap">
+                                <label for="qtyInput" id="qtyLabel" class="block text-xs font-bold text-silver mb-2"></label>
+                                <input type="number" id="qtyInput" inputmode="decimal" oninput="calculateTotal()" class="field font-latin">
+                                <p id="qtyHint" class="text-[11px] text-gold mt-1.5"></p>
+                            </div>
+                        </div>
+
                         <div class="grid sm:grid-cols-2 gap-4">
                             <div>
                                 <label for="shootDate" class="block text-xs font-bold text-silver mb-2">تاريخ التصوير المفضل *</label>
@@ -283,6 +295,7 @@
                     </div>
 
                     <div class="bg-obsidian border border-silver/15 rounded-xl p-6 flex flex-col justify-between">
+                        <div id="quoteNotice" hidden class="border border-gold/50 bg-gold/10 text-gold text-xs leading-relaxed rounded-lg p-3 mb-5"></div>
                         <div>
                             <div class="flex items-center justify-between border-b border-silver/10 pb-4 mb-5">
                                 <h3 class="font-bold text-alabaster text-base">ملخص التكلفة التقديرية</h3>
@@ -293,9 +306,17 @@
                                     <span class="text-silver shrink-0">الباقة:</span>
                                     <span id="summaryPkg" class="font-bold text-alabaster text-left">-</span>
                                 </div>
+                                <div class="flex justify-between items-start gap-2" id="summaryTierRow">
+                                    <span class="text-silver shrink-0">النوع:</span>
+                                    <span id="summaryTier" class="font-semibold text-alabaster text-left">-</span>
+                                </div>
                                 <div class="flex justify-between items-center">
-                                    <span class="text-silver">سعر الباقة:</span>
+                                    <span class="text-silver">السعر الأساسي:</span>
                                     <span id="summaryPkgPrice" class="font-semibold text-alabaster">-</span>
+                                </div>
+                                <div class="flex justify-between items-start gap-2" id="summaryQtyRow">
+                                    <span class="text-silver shrink-0">إضافي حسب الكمية:</span>
+                                    <span id="summaryQty" class="text-alabaster text-xs text-left">-</span>
                                 </div>
                                 <div class="flex justify-between items-center gap-2" id="summaryLocRow">
                                     <span class="text-silver shrink-0">موقع التصوير:</span>
@@ -586,6 +607,7 @@
     let lightboxState = { projectIdx: 0, mediaIdx: 0 };
     let currentCmsTab = 'identity';
     let userPickedPackage = false;   // يبقى false حتى يختار الزائر باقة بنفسه
+    const tierSel = {};              // النوع المختار داخل كل باقة (رقم الباقة ← رقم الخيار)
 
     /* ---------- أيقونات الهوية (خط 1.6 بأطراف مدورة على شبكة 24×24) ---------- */
     const ICONS = {
@@ -650,6 +672,10 @@
             { k: 'booking_success_title', label: 'رسالة نجاح الحجز — العنوان', def: 'تم تسجيل طلب الحجز بنجاح' },
             { k: 'booking_success_desc', label: 'رسالة نجاح الحجز — النص', def: 'لتأكيد الموعد النهائي مع فريق التنسيق، أرسل تذكرتك عبر واتساب من الزر أدناه.' },
             { k: 'whatsapp_intro', label: 'أول سطر في رسالة واتساب', def: 'مرحباً، أود تأكيد حجز التصوير لدى BANCAM:' },
+            { k: 'price_from', label: 'عبارة "تبدأ من" على الباقات', def: 'تبدأ من' },
+            { k: 'quote_price_text', label: 'نص السعر عند اختيار عرض السعر المخصص', def: 'حسب الطلب' },
+            { k: 'quote_button', label: 'زر طلب عرض السعر', def: 'اطلب عرض سعر عبر واتساب' },
+            { k: 'quote_whatsapp_intro', label: 'أول سطر في رسالة طلب عرض السعر', def: 'مرحباً، أرغب في عرض سعر مخصص من BANCAM:' },
             { k: 'cta_label', label: 'الدعوة الختامية — العبارة الصغيرة', def: 'START YOUR PROJECT', dir: 'ltr' },
             { k: 'cta_title', label: 'الدعوة الختامية — العنوان', def: 'كل مشروع يبدأ بفكرة، ونحوّلها لصورة.' },
             { k: 'cta_button', label: 'الدعوة الختامية — الزر', def: 'احجز جلستك الآن' }
@@ -686,14 +712,39 @@
             { number: '100%', label: 'التزام بالمواعيد والجودة' }
         ],
         packages: [
-            { icon: 'key', badge: 'للمضيفين والشقق المخدومة', title: 'باقة تصوير الشقق والإيجار اليومي', desc: 'تصوير معماري يبرز اتساع المساحات وجمال الأثاث والإضاءة لرفع نسبة الإشغال والحجوزات.', price: 850, unit: 'ريال / للشقة أو الوحدة', featured: true,
-              features: '25 إلى 35 صورة احترافية بزاوية عريضة (Wide Angle)\nتصوير تفاصيل الضيافة والديكور والزوايا الجمالية\nفيديو جولة قصير (Reels) للسوشيال ميديا\nمعالجة احترافية للإضاءة والألوان (HDR) لمنصات الحجز' },
-            { icon: 'product', badge: 'للمتاجر والمطاعم', title: 'باقة تصوير المنتجات والأطعمة', desc: 'مثالية للمتاجر الإلكترونية والكافيهات والمطاعم لإبراز تفاصيل وجودة المنتجات.', price: 750, unit: 'ريال / للجلسة', featured: false,
-              features: 'حتى 15 صورة احترافية معالجة بالكامل\nإضاءة استوديو احترافية وخلفيات متنوعة\nمعالجة الألوان والحدة للمتاجر والسوشيال ميديا\nالتسليم خلال 48 ساعة عبر رابط سحابي' },
-            { icon: 'video', badge: 'فوتو + فيديو', title: 'باقة تغطية الفعاليات والمعارض', desc: 'توثيق احترافي متكامل للمؤتمرات وأجنحة المعارض والافتتاحات والمناسبات الرسمية.', price: 1400, unit: 'ريال / 4 ساعات', featured: false,
-              features: 'تغطية فوتوغرافية وفيديو ميدانية شاملة\nمونتاج فيديو ملخص للفعالية (Highlight Reel)\nعدد مفتوح من الصور المعالجة عالية الدقة\nتسليم سريع لمقتطفات النشر المباشر' },
-            { icon: 'briefcase', badge: 'إنتاج شامل', title: 'باقة الهوية البصرية للشركات', desc: 'يوم تصوير كامل لبناء مكتبة صور وفيديوهات لمقر الشركة وفريق العمل والخدمات.', price: 2200, unit: 'ريال / يوم عمل', featured: false,
-              features: 'تصوير المقر وخطوط العمل وبورتريه الإدارة\nإنتاج 3 مقاطع ريلز مع مونتاج احترافي\nإشراف فني وتوجيه كامل أثناء التصوير\nأرشيف كامل جاهز للمطبوعات والموقع الرسمي' }
+            { id: 'pkg_realestate', icon: 'building', badge: 'عقارات وشقق مخدومة', title: 'باقة تصوير العقارات',
+              desc: 'تصوير معماري يبرز المساحات والإضاءة لرفع نسبة الإشغال والحجوزات على المنصات.', price: 850, unit: 'ريال', featured: true,
+              features: 'صور احترافية بزاوية عريضة (Wide Angle)\nمعالجة HDR للإضاءة والألوان\nالتسليم خلال 48 ساعة عبر رابط سحابي',
+              quote_enabled: true, quote_label: 'مجمع / مشروع كبير', quote_note: 'للمجمعات السكنية والأبراج والمشاريع متعددة الوحدات، نرسل لك عرض سعر خاص خلال يوم عمل.',
+              tiers: [
+                { label: 'شقة', price: 850, note: 'تشمل حتى 3 غرف', features: '25 إلى 35 صورة احترافية\nتصوير تفاصيل الضيافة والديكور\nفيديو جولة قصير (Reels)\nمعالجة HDR لمنصات الحجز', unit_label: 'غرفة', included: 3, unit_price: 150, min: 1, max: 15 },
+                { label: 'فيلا', price: 1600, note: 'تشمل حتى 6 غرف', features: '40 إلى 60 صورة احترافية\nتصوير الواجهة والحديقة والمسبح\nفيديو جولة سينمائي (60 ثانية)\nمعالجة HDR لمنصات الحجز', unit_label: 'غرفة', included: 6, unit_price: 150, min: 1, max: 25 },
+                { label: 'أرض', price: 700, note: 'حتى 1,000 م²', features: 'تصوير جوي بالدرون\nصور توضح الحدود والموقع والشوارع\nفيديو قصير للعرض التسويقي', unit_label: 'م²', included: 1000, unit_price: 0.3, min: 100, max: 50000 }
+              ] },
+            { id: 'pkg_products', icon: 'product', badge: 'للمتاجر والمطاعم', title: 'باقة تصوير المنتجات والأطعمة',
+              desc: 'لإبراز تفاصيل وجودة المنتجات للمتاجر الإلكترونية والكافيهات والمطاعم.', price: 750, unit: 'ريال', featured: false,
+              features: 'إضاءة استوديو احترافية وخلفيات متنوعة\nمعالجة الألوان والحدة للمتاجر والسوشيال ميديا\nالتسليم خلال 48 ساعة',
+              quote_enabled: true, quote_label: 'متجر كامل / كتالوج', quote_note: 'لتصوير كتالوج كامل أو أكثر من 100 منتج، نجهز لك عرض سعر مخصص.',
+              tiers: [
+                { label: 'أساسية', price: 750, note: 'تشمل 10 منتجات', features: 'صورتان لكل منتج\nخلفية بيضاء للمتاجر الإلكترونية\nمعالجة احترافية', unit_label: 'منتج', included: 10, unit_price: 50, min: 1, max: 100 },
+                { label: 'إبداعية', price: 1200, note: 'تشمل 10 منتجات', features: '3 صور لكل منتج\nتصوير إبداعي بخلفيات وتنسيق (Styling)\nفيديو قصير لمنتجين', unit_label: 'منتج', included: 10, unit_price: 80, min: 1, max: 100 }
+              ] },
+            { id: 'pkg_events', icon: 'video', badge: 'فوتو + فيديو', title: 'باقة تغطية الفعاليات والمعارض',
+              desc: 'توثيق احترافي للمؤتمرات وأجنحة المعارض والافتتاحات والمناسبات الرسمية.', price: 1000, unit: 'ريال', featured: false,
+              features: 'تغطية ميدانية شاملة\nعدد مفتوح من الصور المعالجة\nتسليم سريع لمقتطفات النشر',
+              quote_enabled: true, quote_label: 'فعالية متعددة الأيام', quote_note: 'للمؤتمرات والمعارض أكثر من يوم أو بأكثر من مصور، نرسل عرض سعر مخصص.',
+              tiers: [
+                { label: 'تصوير فوتوغرافي', price: 1000, note: 'تشمل 4 ساعات', features: 'مصور فوتوغرافي محترف\nعدد مفتوح من الصور المعالجة\nتسليم مقتطفات خلال 24 ساعة', unit_label: 'ساعة', included: 4, unit_price: 200, min: 2, max: 12 },
+                { label: 'فوتو + فيديو', price: 1400, note: 'تشمل 4 ساعات', features: 'مصور فوتوغرافي + مصور فيديو\nفيديو ملخص للفعالية (Highlight Reel)\nعدد مفتوح من الصور المعالجة', unit_label: 'ساعة', included: 4, unit_price: 300, min: 2, max: 12 }
+              ] },
+            { id: 'pkg_corporate', icon: 'briefcase', badge: 'إنتاج شامل', title: 'باقة الهوية البصرية للشركات',
+              desc: 'بناء مكتبة صور وفيديوهات لمقر الشركة وفريق العمل والخدمات.', price: 1300, unit: 'ريال', featured: false,
+              features: 'إشراف فني وتوجيه كامل أثناء التصوير\nأرشيف جاهز للمطبوعات والموقع الرسمي',
+              quote_enabled: true, quote_label: 'حملة إنتاج كاملة', quote_note: 'للحملات الإعلانية والإنتاج متعدد الأيام، نجهز لك خطة وعرض سعر مخصص.',
+              tiers: [
+                { label: 'نصف يوم', price: 1300, note: '4 ساعات تصوير', features: 'تصوير المقر وبورتريه الإدارة\nمقطع ريلز واحد مع مونتاج\nحتى 40 صورة معالجة', unit_label: '', included: 0, unit_price: 0, min: 0, max: 0 },
+                { label: 'يوم كامل', price: 2200, note: '8 ساعات تصوير', features: 'تصوير المقر وخطوط العمل وبورتريه الإدارة\n3 مقاطع ريلز مع مونتاج احترافي\nأرشيف كامل للمطبوعات والموقع', unit_label: '', included: 0, unit_price: 0, min: 0, max: 0 }
+              ] }
         ],
         locations: [
             { name: 'داخل الاستوديو', price: 0 },
@@ -789,7 +840,14 @@
             if (Array.isArray(L[n])) s[n] = L[n];
         });
         if (Array.isArray(L.packages) && L.packages.length) {
-            s.packages = L.packages.map(p => Object.assign({ icon: 'camera', badge: '', title: '', desc: '', price: 0, unit: '', featured: false, features: '' }, p));
+            const tiers = Array.isArray(L.tiers) ? L.tiers : [];
+            s.packages = L.packages.map(p => {
+                const pk = Object.assign({ icon: 'camera', badge: '', title: '', desc: '', price: 0, unit: '', featured: false, features: '', quote_enabled: false, quote_label: '', quote_note: '' }, p);
+                const hadId = !!pk.id;
+                if (!hadId) pk.id = newId('pkg');
+                pk.tiers = hadId ? tiers.filter(t => String(t.package_id) === String(pk.id)).map(t => normTier(t)) : [];
+                return pk;
+            });
         }
         const media = Array.isArray(L.media) ? L.media : [];
         s.projects = (Array.isArray(L.projects) ? L.projects : []).map(p => ({
@@ -798,13 +856,24 @@
         }));
         return s;
     }
+    function normTier(t) {
+        return {
+            label: String(t.label || ''), price: Number(t.price) || 0, note: String(t.note || ''), features: String(t.features || ''),
+            unit_label: String(t.unit_label || ''), included: Number(t.included) || 0, unit_price: Number(t.unit_price) || 0,
+            min: Number(t.min) || 0, max: Number(t.max) || 0
+        };
+    }
     function toWire(s) {
         const media = [];
+        const tiers = [];
+        s.packages.forEach(p => (p.tiers || []).forEach(t => tiers.push(Object.assign({ package_id: p.id }, normTier(t)))));
         s.projects.forEach(p => (p.media || []).forEach(m => media.push({ project_id: p.id, type: m.type || 'auto', url: m.url, caption: m.caption })));
         return {
             settings: s.settings,
             lists: {
-                stats: s.stats, packages: s.packages, locations: s.locations, addons: s.addons,
+                stats: s.stats, locations: s.locations, addons: s.addons,
+                packages: s.packages.map(p => { const x = Object.assign({}, p); delete x.tiers; return x; }),
+                tiers: tiers,
                 timeslots: s.timeslots, categories: s.categories, payments: s.payments, policy: s.policy,
                 projects: s.projects.map(p => ({ id: p.id, title: p.title, category: p.category, tag: p.tag })),
                 media: media
@@ -820,9 +889,10 @@
         if (Array.isArray(cfg.stats) && cfg.stats.length) s.stats = cfg.stats.map(x => ({ number: x.num || '', label: x.label || '' }));
         if (Array.isArray(cfg.packages) && cfg.packages.length) {
             s.packages = cfg.packages.map((p, i) => ({
-                icon: iconMap[i] || 'camera', badge: p.badge || '', title: p.title || '', desc: p.desc || '',
+                id: newId('pkg'), icon: iconMap[i] || 'camera', badge: p.badge || '', title: p.title || '', desc: p.desc || '',
                 price: Number(p.price) || 0, unit: p.unit || '', featured: !!p.featured,
-                features: Array.isArray(p.features) ? p.features.join('\n') : String(p.features || '')
+                features: Array.isArray(p.features) ? p.features.join('\n') : String(p.features || ''),
+                quote_enabled: false, quote_label: '', quote_note: '', tiers: []
             }));
         }
         if (Array.isArray(cfg.locations)) s.locations = cfg.locations.map(l => ({ name: l.name || '', price: Number(l.price) || 0 }));
@@ -891,11 +961,42 @@
         return i >= 0 ? i : 0;
     }
 
+    // خيارات الباقة: الأنواع الفرعية (أو الباقة نفسها إن لم توجد أنواع) + خيار عرض السعر المخصص
+    function pkgOptions(p) {
+        const opts = (p.tiers && p.tiers.length)
+            ? p.tiers.map(t => Object.assign({ quote: false }, normTier(t)))
+            : [{ quote: false, label: '', price: Number(p.price) || 0, note: '', features: '', unit_label: '', included: 0, unit_price: 0, min: 0, max: 0 }];
+        if (p.quote_enabled) opts.push({ quote: true, label: p.quote_label || 'عرض سعر مخصص', note: p.quote_note || '', features: '' });
+        return opts;
+    }
+    function pricedOptions(p) { return pkgOptions(p).filter(o => !o.quote); }
+    function minPrice(p) { const pr = pricedOptions(p).map(o => o.price); return pr.length ? Math.min.apply(null, pr) : 0; }
+    function currentOptIdx(pIdx) {
+        const n = pkgOptions(site.packages[pIdx]).length;
+        const k = tierSel[pIdx] || 0;
+        return k < n ? k : 0;
+    }
+    function optUnitLine(o) {
+        if (o.quote || !(o.unit_price > 0) || !o.unit_label) return '';
+        return `الزيادة: ${fmt(o.unit_price)} ريال لكل ${o.unit_label}${o.included ? ` بعد أول ${fmt(o.included)}` : ''}`;
+    }
+
     function renderPackages() {
         const sel = document.getElementById('packageSelect');
         const current = (userPickedPackage && sel.options.length) ? sel.selectedIndex : featuredIndex();
         document.getElementById('packagesGrid').innerHTML = site.packages.map((p, idx) => {
-            const features = String(p.features || '').split('\n').map(x => x.trim()).filter(Boolean);
+            const opts = pkgOptions(p);
+            const k = currentOptIdx(idx);
+            const o = opts[k];
+            const fromMode = pricedOptions(p).length > 1 || opts.some(x => x.quote);
+            const featText = (o.features && o.features.trim()) ? o.features : p.features;
+            const features = String(featText || '').split('\n').map(x => x.trim()).filter(Boolean);
+            const priceBlock = o.quote
+                ? `<span class="text-3xl font-extrabold text-gold">${esc(S('quote_price_text'))}</span>`
+                : `<span class="text-4xl font-extrabold text-alabaster font-latin">${fmt(o.price)}</span><span class="text-silver text-sm font-semibold"> ${esc(p.unit)}</span>`;
+            const tabs = opts.length > 1 ? `<div class="flex flex-wrap gap-1.5 mt-5" role="tablist">${opts.map((x, j) => `
+                <button type="button" role="tab" aria-selected="${j === k}" onclick="event.stopPropagation(); pickTier(${idx}, ${j})"
+                    class="chip ${j === k ? 'active' : ''} text-[11px] px-3 py-1.5 rounded-md">${x.quote ? '✦ ' : ''}${esc(x.label)}</button>`).join('')}</div>` : '';
             return `
             <div onclick="selectPackage(${idx}, true)" data-pkg="${idx}" class="pkg-card card cursor-pointer rounded-xl p-7 flex flex-col justify-between relative">
                 ${p.featured ? `<div class="absolute -top-3 right-6 btn-gold text-[11px] px-3 py-1 rounded-md">الأكثر طلباً</div>` : ''}
@@ -906,9 +1007,12 @@
                     </div>
                     <h3 class="font-bold text-xl text-alabaster leading-snug">${esc(p.title)}</h3>
                     <p class="text-silver text-xs mt-2 leading-relaxed">${esc(p.desc)}</p>
-                    <div class="my-6 pb-6 border-b border-silver/10">
-                        <span class="text-4xl font-extrabold text-alabaster font-latin">${fmt(p.price)}</span>
-                        <span class="text-silver text-sm font-semibold"> ${esc(p.unit)}</span>
+                    ${fromMode ? `<div class="mt-5 text-xs text-silver">${esc(S('price_from'))} <span class="text-gold font-bold font-latin">${fmt(minPrice(p))}</span> ${esc(p.unit)}</div>` : ''}
+                    ${tabs}
+                    <div class="my-5 pb-5 border-b border-silver/10">
+                        <div>${priceBlock}</div>
+                        ${o.note ? `<div class="text-xs text-silver mt-1.5">${esc(o.note)}</div>` : ''}
+                        ${optUnitLine(o) ? `<div class="text-[11px] text-gold mt-1">${esc(optUnitLine(o))}</div>` : ''}
                     </div>
                     <ul class="space-y-3 text-sm text-silver mb-8">
                         ${features.map(f => `<li class="flex items-start gap-2.5"><span class="w-1.5 h-1.5 bg-gold rounded-sm mt-2 shrink-0"></span><span>${esc(f)}</span></li>`).join('')}
@@ -918,9 +1022,63 @@
             </div>`;
         }).join('');
 
-        sel.innerHTML = site.packages.map((p, i) => `<option value="${i}">${esc(p.title)} (${fmt(p.price)} ريال)</option>`).join('');
+        sel.innerHTML = site.packages.map((p, i) => `<option value="${i}">${esc(p.title)}</option>`).join('');
         sel.selectedIndex = Math.min(Math.max(current, 0), site.packages.length - 1);
         highlightPackage(sel.selectedIndex);
+        renderTierSelect();
+    }
+
+    // اختيار نوع فرعي من داخل البطاقة ← ينتقل مباشرة للحاسبة
+    function pickTier(pIdx, k) {
+        tierSel[pIdx] = k;
+        userPickedPackage = true;
+        document.getElementById('packageSelect').selectedIndex = pIdx;
+        renderPackages();
+        calculateTotal();
+    }
+
+    function renderTierSelect() {
+        const pIdx = document.getElementById('packageSelect').selectedIndex;
+        const p = site.packages[pIdx];
+        const ts = document.getElementById('tierSelect');
+        if (!p) { document.getElementById('tierWrap').style.display = 'none'; return; }
+        const opts = pkgOptions(p);
+        ts.innerHTML = opts.map((o, j) => `<option value="${j}">${esc(o.quote ? '✦ ' + o.label : o.label + ' (' + fmt(o.price) + ' ريال)')}</option>`).join('');
+        ts.selectedIndex = currentOptIdx(pIdx);
+        document.getElementById('tierWrap').style.display = opts.length > 1 ? '' : 'none';
+        setupQtyInput();
+    }
+    function onTierSelectChange() {
+        const pIdx = document.getElementById('packageSelect').selectedIndex;
+        tierSel[pIdx] = document.getElementById('tierSelect').selectedIndex;
+        userPickedPackage = true;
+        renderPackages();
+        calculateTotal();
+    }
+    function currentOption() {
+        const pIdx = document.getElementById('packageSelect').selectedIndex;
+        const p = site.packages[pIdx];
+        if (!p) return null;
+        return pkgOptions(p)[currentOptIdx(pIdx)];
+    }
+    function setupQtyInput() {
+        const o = currentOption();
+        const wrap = document.getElementById('qtyWrap');
+        const inp = document.getElementById('qtyInput');
+        const on = o && !o.quote && o.unit_price > 0 && o.unit_label;
+        wrap.style.display = on ? '' : 'none';
+        document.getElementById('tierRow').style.display = (on || document.getElementById('tierWrap').style.display !== 'none') ? '' : 'none';
+        if (!on) { inp.removeAttribute('required'); return; }
+        const mn = Math.max(o.min || 1, 0), mx = o.max || '';
+        inp.min = mn; if (mx) inp.max = mx; else inp.removeAttribute('max');
+        inp.setAttribute('required', '');
+        inp.step = 'any';
+        const key = o.label + '|' + o.unit_label;
+        if (inp.dataset.key !== key) { inp.value = Math.max(o.included || mn, mn); inp.dataset.key = key; }
+        document.getElementById('qtyLabel').textContent = `عدد / مقدار (${o.unit_label}) *`;
+        document.getElementById('qtyHint').textContent = o.included
+            ? `يشمل السعر أول ${fmt(o.included)} (${o.unit_label})، ثم ${fmt(o.unit_price)} ريال لكل ${o.unit_label}`
+            : `${fmt(o.unit_price)} ريال لكل ${o.unit_label}`;
     }
 
     function highlightPackage(idx) {
@@ -937,12 +1095,13 @@
         if (scroll) userPickedPackage = true;
         document.getElementById('packageSelect').selectedIndex = idx;
         highlightPackage(idx);
+        renderTierSelect();
         calculateTotal();
         if (scroll) document.getElementById('booking-section').scrollIntoView({ behavior: 'smooth' });
     }
     function onPackageSelectChange() {
         userPickedPackage = true;
-        highlightPackage(document.getElementById('packageSelect').selectedIndex);
+        renderPackages();
         calculateTotal();
     }
 
@@ -974,21 +1133,49 @@
         const pkgSel = document.getElementById('packageSelect');
         const locSel = document.getElementById('locationSelect');
         const pkg = site.packages[pkgSel.selectedIndex] || null;
+        const opt = pkg ? currentOption() : null;
         const loc = site.locations[locSel.selectedIndex] || null;
-        const pkgPrice = pkg ? Number(pkg.price) || 0 : 0;
+        const quote = !!(opt && opt.quote);
+
+        let qty = 0, qtyExtra = 0, qtyText = '';
+        if (opt && !quote && opt.unit_price > 0 && opt.unit_label) {
+            const inp = document.getElementById('qtyInput');
+            qty = Number(inp.value) || 0;
+            if (opt.min && qty < opt.min) qty = opt.min;
+            if (opt.max && qty > opt.max) qty = opt.max;
+            qtyExtra = Math.round(Math.max(0, qty - (opt.included || 0)) * opt.unit_price);
+            qtyText = `${fmt(qty)} ${opt.unit_label}`;
+        }
+        const basePrice = (opt && !quote) ? opt.price : 0;
         const locPrice = loc ? Number(loc.price) || 0 : 0;
         let addonsPrice = 0; const addonsNames = [];
         document.querySelectorAll('.addon-check:checked').forEach(chk => {
             const a = site.addons[Number(chk.value)];
             if (a) { addonsPrice += Number(a.price) || 0; addonsNames.push(a.title); }
         });
-        const total = pkgPrice + locPrice + addonsPrice;
+        const total = basePrice + qtyExtra + locPrice + addonsPrice;
+        const tierLabel = opt && opt.label ? opt.label : '';
+
         document.getElementById('summaryPkg').textContent = pkg ? pkg.title : '-';
-        document.getElementById('summaryPkgPrice').textContent = fmt(pkgPrice) + ' ريال';
+        document.getElementById('summaryTier').textContent = tierLabel + (qtyText ? ` — ${qtyText}` : '');
+        document.getElementById('summaryTierRow').style.display = tierLabel ? '' : 'none';
+        document.getElementById('summaryPkgPrice').textContent = quote ? S('quote_price_text') : fmt(basePrice) + ' ريال';
+        document.getElementById('summaryQty').textContent = `${fmt(Math.max(0, qty - ((opt && opt.included) || 0)))} × ${fmt(opt ? opt.unit_price : 0)} = ${fmt(qtyExtra)} ريال`;
+        document.getElementById('summaryQtyRow').style.display = qtyExtra > 0 ? '' : 'none';
         document.getElementById('summaryLoc').textContent = loc ? `${loc.name} (+${fmt(locPrice)} ريال)` : '-';
         document.getElementById('summaryAddons').textContent = addonsNames.length ? addonsNames.join(' + ') : 'لا توجد إضافات';
-        document.getElementById('totalPrice').textContent = fmt(total) + ' ريال';
-        return { pkgName: pkg ? pkg.title : '', locName: loc ? loc.name : '', addonsNames, total };
+        document.getElementById('totalPrice').textContent = quote ? S('quote_price_text') : fmt(total) + ' ريال';
+        document.getElementById('totalPrice').className = 'font-extrabold text-gold font-latin ' + (quote ? 'text-xl' : 'text-3xl');
+
+        document.getElementById('shootDate').required = !quote;
+        const notice = document.getElementById('quoteNotice');
+        notice.hidden = !quote;
+        notice.textContent = quote ? (opt.note || 'سيتم تحويلك إلى واتساب لإرسال تفاصيل طلبك، وتتواصل معك الإدارة بعرض سعر مخصص.') : '';
+        const btn = document.getElementById('submitBtn');
+        if (!btn.disabled) btn.textContent = quote ? S('quote_button') : S('booking_submit');
+
+        const pkgName = pkg ? pkg.title + (tierLabel ? ` — ${tierLabel}` : '') + (qtyText ? ` (${qtyText})` : '') : '';
+        return { pkgName, tierLabel, qtyText, quote, locName: loc ? loc.name : '', addonsNames, total };
     }
 
     /* ---------- المعرض ---------- */
@@ -1142,14 +1329,8 @@
     }
 
     /* ---------- الحجز ---------- */
-    async function submitBooking(e) {
-        e.preventDefault();
-        const btn = document.getElementById('submitBtn');
-        btn.textContent = 'جاري حفظ الحجز...';
-        btn.disabled = true;
-
-        const calc = calculateTotal();
-        const booking = {
+    function bookingFields(calc) {
+        return {
             name: document.getElementById('clientName').value.trim(),
             phone: document.getElementById('clientPhone').value.trim(),
             pkgName: calc.pkgName,
@@ -1157,9 +1338,47 @@
             shootDate: document.getElementById('shootDate').value,
             shootTime: document.getElementById('shootTime').value,
             addons: calc.addonsNames.join('، ') || 'لا يوجد',
-            total: calc.total + ' ريال',
+            total: calc.quote ? 'عرض سعر مخصص' : calc.total + ' ريال',
             notes: document.getElementById('clientNotes').value.trim() || 'لا يوجد'
         };
+    }
+    function waLink(text) {
+        const wa = String(S('whatsapp')).replace(/[^\d]/g, '');
+        return `https://wa.me/${wa}?text=${encodeURIComponent(text)}`;
+    }
+
+    async function submitBooking(e) {
+        e.preventDefault();
+        const calc = calculateTotal();
+        const booking = bookingFields(calc);
+
+        // طلب عرض سعر مخصص: فتح واتساب مباشرة + تسجيل الطلب في الشيت بالخلفية
+        if (calc.quote) {
+            const pkg = site.packages[document.getElementById('packageSelect').selectedIndex];
+            const msg = [
+                S('quote_whatsapp_intro'),
+                `الاسم: ${booking.name}`,
+                `الجوال: ${booking.phone}`,
+                `الباقة: ${pkg ? pkg.title : ''}`,
+                `نوع الطلب: ${calc.tierLabel}`,
+                booking.locName ? `الموقع: ${booking.locName}` : '',
+                booking.shootDate ? `التاريخ المبدئي: ${booking.shootDate}${booking.shootTime ? ' (' + booking.shootTime + ')' : ''}` : '',
+                calc.addonsNames.length ? `إضافات مطلوبة: ${booking.addons}` : '',
+                booking.notes !== 'لا يوجد' ? `تفاصيل المشروع: ${booking.notes}` : ''
+            ].filter(Boolean).join('\n');
+            const url = waLink(msg);
+            const w = window.open(url, '_blank');
+            if (w) { try { w.opener = null; } catch (x) {} } else { location.href = url; }
+            try {
+                fetch(API_URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'booking' }, booking)) }).catch(() => {});
+            } catch (x) {}
+            toast('تم فتح واتساب لإرسال طلب عرض السعر ✓', 4500);
+            return;
+        }
+
+        const btn = document.getElementById('submitBtn');
+        btn.textContent = 'جاري حفظ الحجز...';
+        btn.disabled = true;
 
         let ticketId = '';
         try {
@@ -1167,7 +1386,7 @@
             if (r && r.ok && r.ticketId) ticketId = r.ticketId;
             else if (r && r.error === 'invalid_booking') {
                 toast('تأكد من كتابة الاسم ورقم جوال صحيح.');
-                btn.textContent = S('booking_submit'); btn.disabled = false;
+                btn.disabled = false; calculateTotal();
                 return;
             }
         } catch (err) {}
@@ -1185,13 +1404,12 @@
         ].filter(Boolean).join('\n');
 
         document.getElementById('ticketNumber').textContent = '#' + ticketId;
-        const wa = String(S('whatsapp')).replace(/[^\d]/g, '');
-        document.getElementById('whatsappBtn').href = `https://wa.me/${wa}?text=${encodeURIComponent(lines)}`;
+        document.getElementById('whatsappBtn').href = waLink(lines);
         const m = document.getElementById('successModal');
         m.classList.remove('hidden'); m.classList.add('flex');
 
-        btn.textContent = S('booking_submit');
         btn.disabled = false;
+        calculateTotal();
     }
     function closeModal() {
         const m = document.getElementById('successModal');
@@ -1370,7 +1588,8 @@
             blank: () => ({ number: '0', label: 'وصف جديد' }),
             fields: [{ k: 'number', label: 'الرقم (مثال: +350 أو 48 ساعة)', dir: 'ltr' }, { k: 'label', label: 'الوصف' }] },
         packages: { title: 'الباقات والأسعار', add: '+ إضافة باقة', min: 1, wrap: 'grid lg:grid-cols-2 gap-4', cols: 'sm:grid-cols-2',
-            blank: () => ({ icon: 'camera', badge: 'باقة جديدة', title: 'باقة تصوير جديدة', desc: 'وصف مختصر للباقة.', price: 900, unit: 'ريال / للجلسة', featured: false, features: 'ميزة أولى\nميزة ثانية' }),
+            blank: () => ({ id: newId('pkg'), icon: 'camera', badge: 'باقة جديدة', title: 'باقة تصوير جديدة', desc: 'وصف مختصر للباقة.', price: 900, unit: 'ريال', featured: false, features: 'ميزة أولى\nميزة ثانية',
+                quote_enabled: false, quote_label: 'مشروع كبير', quote_note: '', tiers: [] }),
             fields: [
                 { k: 'title', label: 'اسم الباقة', full: true },
                 { k: 'badge', label: 'الوسم العلوي' },
@@ -1404,7 +1623,7 @@
     const CMS_TABS = [
         { id: 'identity', label: 'الهوية والنصوص', render: () => settingsGroups('identity') },
         { id: 'stats', label: 'الإحصائيات', render: () => listEditor('stats') },
-        { id: 'packages', label: 'الباقات والأسعار', render: () => listEditor('packages') },
+        { id: 'packages', label: 'الباقات والأسعار', render: () => packagesEditor() },
         { id: 'calculator', label: 'حاسبة التكلفة', render: () => `<div class="grid lg:grid-cols-2 gap-6">${listEditor('locations')}${listEditor('addons')}</div>` + listEditor('timeslots') },
         { id: 'gallery', label: 'معرض الأعمال', render: () => galleryEditor() },
         { id: 'policy', label: 'السياسة والشروط', render: () => settingsGroups('policy') + listEditor('policy') },
@@ -1487,7 +1706,7 @@
         </div>`;
     }
 
-    function listAdd(name) { site[name].push(LIST_SCHEMA[name].blank()); markDirty(); renderCms(); }
+    function listAdd(name) { site[name].push(LIST_SCHEMA[name].blank()); if (name === 'packages') pkgOpen.add(site.packages.length - 1); markDirty(); renderCms(); }
     function listDel(name, i) {
         const sc = LIST_SCHEMA[name];
         if (site[name].length <= sc.min) return alert('يجب إبقاء عنصر واحد على الأقل.');
@@ -1502,6 +1721,122 @@
         if (j < 0 || j >= a.length) return;
         [a[i], a[j]] = [a[j], a[i]]; markDirty(); renderCms();
     }
+
+    /* ---------- محرر الباقات (مع الأنواع الفرعية والتسعير بالكمية وعرض السعر) ---------- */
+    const TIER_FIELDS = [
+        { k: 'label', label: 'اسم النوع (مثال: شقة / فيلا / صغيرة)', span: 'sm:col-span-2' },
+        { k: 'price', label: 'السعر الأساسي (ريال)', type: 'number' },
+        { k: 'note', label: 'ملاحظة تحت السعر (مثال: تشمل حتى 3 غرف)' },
+        { k: 'features', label: 'مميزات هذا النوع (كل ميزة في سطر) — اتركها فارغة لاستخدام مميزات الباقة', type: 'textarea', rows: 3, span: 'sm:col-span-2 lg:col-span-4' }
+    ];
+    const QTY_FIELDS = [
+        { k: 'unit_label', label: 'اسم الوحدة (منتج / ساعة / م² / غرفة)' },
+        { k: 'included', label: 'الكمية المشمولة بالسعر', type: 'number' },
+        { k: 'unit_price', label: 'سعر كل وحدة إضافية (ريال)', type: 'number' },
+        { k: 'min', label: 'أقل كمية', type: 'number' },
+        { k: 'max', label: 'أعلى كمية (0 = بدون حد)', type: 'number' }
+    ];
+    function tierInput(f, i, j, val) {
+        const attrs = `data-pkg="${i}" data-t="${j}" data-k="${f.k}"`;
+        if (f.type === 'textarea') return `<textarea ${attrs} rows="${f.rows}" class="field field-sm leading-relaxed">${esc(val)}</textarea>`;
+        if (f.type === 'number') return `<input type="number" min="0" step="any" ${attrs} value="${esc(val)}" class="field field-sm font-latin">`;
+        return `<input type="text" ${attrs} value="${esc(val)}" class="field field-sm">`;
+    }
+    function packagesEditor() {
+        const pk = site.packages;
+        const fieldsHtml = (p, i, list) => list.map(f => {
+            const attrs = `data-list="packages" data-i="${i}" data-k="${f.k}"`;
+            if (f.type === 'check') return `<div class="${f.span || ''}">${inputHtml(f, p[f.k], attrs)}</div>`;
+            return `<div class="${f.span || ''}"><label class="block text-[11px] text-silver mb-1">${esc(f.label)}</label>${inputHtml(f, p[f.k], attrs)}</div>`;
+        }).join('');
+        const cards = pk.map((p, i) => {
+            const tiers = p.tiers || [];
+            const tiersHtml = tiers.map((t, j) => `
+                <div class="bg-ink border border-silver/10 rounded-lg p-3 space-y-3">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold text-alabaster">النوع <span class="font-latin text-gold">#${j + 1}</span>${t.label ? ' — ' + esc(t.label) : ''}</span>
+                        <div class="flex gap-1.5">
+                            <button type="button" class="mini-btn" onclick="tierMove(${i}, ${j}, -1)" ${j === 0 ? 'disabled' : ''}>▲</button>
+                            <button type="button" class="mini-btn" onclick="tierMove(${i}, ${j}, 1)" ${j === tiers.length - 1 ? 'disabled' : ''}>▼</button>
+                            <button type="button" class="mini-btn" onclick="tierDup(${i}, ${j})">نسخ</button>
+                            <button type="button" class="mini-btn danger" onclick="tierDel(${i}, ${j})">حذف</button>
+                        </div>
+                    </div>
+                    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        ${TIER_FIELDS.map(f => `<div class="${f.span || ''}"><label class="block text-[11px] text-silver mb-1">${esc(f.label)}</label>${tierInput(f, i, j, t[f.k])}</div>`).join('')}
+                    </div>
+                    <details class="bg-obsidian border border-silver/10 rounded-lg p-3" ${t.unit_price > 0 ? 'open' : ''}>
+                        <summary class="text-[11px] font-bold text-gold cursor-pointer select-none">التسعير بالكمية / المساحة / الساعات (اختياري)</summary>
+                        <div class="grid sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-3">
+                            ${QTY_FIELDS.map(f => `<div><label class="block text-[11px] text-silver mb-1">${esc(f.label)}</label>${tierInput(f, i, j, t[f.k])}</div>`).join('')}
+                        </div>
+                        <p class="text-[11px] text-silver mt-2 leading-relaxed">المعادلة: السعر الأساسي + (الكمية − الكمية المشمولة) × سعر الوحدة. اترك "سعر كل وحدة إضافية" = 0 لإخفاء حقل الكمية في الحاسبة.</p>
+                    </details>
+                </div>`).join('');
+            return `
+            <details class="admin-box p-5 sm:p-6" ${pkgOpen.has(i) ? 'open' : ''} ontoggle="pkgToggle(${i}, this.open)">
+                <summary class="cursor-pointer select-none text-base font-bold text-gold">الباقة <span class="font-latin">#${i + 1}</span> — <span class="text-alabaster">${esc(p.title)}</span>
+                    <span class="text-silver text-xs font-normal">(${tiers.length} أنواع${p.quote_enabled ? ' + عرض سعر مخصص' : ''})</span></summary>
+                <div class="space-y-5 mt-4">
+                <div class="flex flex-wrap justify-end items-center gap-3 border-b border-silver/10 pb-3">
+                    <div class="flex gap-1.5">
+                        <button type="button" class="mini-btn" onclick="listMove('packages', ${i}, -1)" ${i === 0 ? 'disabled' : ''}>▲</button>
+                        <button type="button" class="mini-btn" onclick="listMove('packages', ${i}, 1)" ${i === pk.length - 1 ? 'disabled' : ''}>▼</button>
+                        <button type="button" class="mini-btn danger" onclick="listDel('packages', ${i})">حذف الباقة</button>
+                    </div>
+                </div>
+                <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    ${fieldsHtml(p, i, [
+                        { k: 'title', label: 'اسم الباقة', span: 'sm:col-span-2' },
+                        { k: 'badge', label: 'الوسم العلوي' },
+                        { k: 'icon', label: 'الأيقونة', type: 'icon' },
+                        { k: 'desc', label: 'وصف مختصر', type: 'textarea', rows: 2, span: 'sm:col-span-2' },
+                        { k: 'features', label: 'المميزات العامة (تظهر إذا لم يكن للنوع مميزات خاصة)', type: 'textarea', rows: 2, span: 'sm:col-span-2' },
+                        { k: 'unit', label: 'العملة / الوحدة بجانب السعر (مثال: ريال)' },
+                        { k: 'price', label: 'السعر (يُستخدم فقط إذا لم تضف أنواعاً)', type: 'number' },
+                        { k: 'featured', label: 'الأكثر طلباً (تُختار تلقائياً)', type: 'check', span: 'sm:col-span-2 self-end' }
+                    ])}
+                </div>
+
+                <div class="space-y-3">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <span class="text-sm font-bold text-alabaster">الأنواع الفرعية داخل الباقة <span class="text-silver text-xs font-latin">(${tiers.length})</span></span>
+                        <button type="button" class="btn-gold px-3 py-1.5 rounded-lg text-xs" onclick="tierAdd(${i})">+ إضافة نوع</button>
+                    </div>
+                    ${tiersHtml || '<p class="text-[11px] text-silver">لا توجد أنواع: تظهر الباقة بسعر واحد (حقل "السعر" أعلاه).</p>'}
+                </div>
+
+                <div class="bg-obsidian border border-gold/30 rounded-lg p-4 space-y-3">
+                    ${inputHtml({ type: 'check', label: 'تفعيل خيار "عرض سعر مخصص / مشروع كبير" (يحوّل العميل إلى واتساب برسالة جاهزة)' }, p.quote_enabled, `data-list="packages" data-i="${i}" data-k="quote_enabled"`)}
+                    <div class="grid sm:grid-cols-3 gap-3">
+                        <div><label class="block text-[11px] text-silver mb-1">اسم الخيار (يظهر كزر داخل البطاقة)</label>${inputHtml({}, p.quote_label, `data-list="packages" data-i="${i}" data-k="quote_label"`)}</div>
+                        <div class="sm:col-span-2"><label class="block text-[11px] text-silver mb-1">نص توضيحي يظهر عند اختياره</label>${inputHtml({}, p.quote_note, `data-list="packages" data-i="${i}" data-k="quote_note"`)}</div>
+                    </div>
+                </div>
+                </div>
+            </details>`;
+        }).join('');
+        return `<div class="admin-box p-4 flex flex-wrap justify-between items-center gap-3">
+                <p class="text-xs text-silver leading-relaxed">كل باقة يمكن أن تحتوي على أنواع فرعية (مثل: شقة / فيلا / أرض) لكل نوع سعر ومميزات، مع تسعير اختياري بالكمية، وخيار عرض سعر مخصص.</p>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="loadSuggestedPackages()" class="btn-ghost px-4 py-2 rounded-lg text-xs">تحميل الباقات المقترحة</button>
+                    <button type="button" onclick="listAdd('packages')" class="btn-gold px-4 py-2 rounded-lg text-xs">+ إضافة باقة</button>
+                </div>
+            </div>` + cards;
+    }
+    function loadSuggestedPackages() {
+        if (!confirm('سيتم استبدال كل الباقات الحالية بالباقات المقترحة (عقارات: شقة/فيلا/أرض، منتجات، فعاليات، شركات) مع أسعار مبدئية للتعديل. لن يُنشر شيء قبل الضغط على "حفظ ونشر". متابعة؟')) return;
+        site.packages = clone(DEFAULT_LISTS.packages);
+        Object.keys(tierSel).forEach(k => delete tierSel[k]);
+        markDirty(); renderCms();
+    }
+    const pkgOpen = new Set([0]);
+    function pkgToggle(i, open) { if (open) pkgOpen.add(i); else pkgOpen.delete(i); }
+    function tierBlank() { return { label: 'نوع جديد', price: 0, note: '', features: '', unit_label: '', included: 0, unit_price: 0, min: 0, max: 0 }; }
+    function tierAdd(i) { const p = site.packages[i]; p.tiers = p.tiers || []; p.tiers.push(tierBlank()); markDirty(); renderCms(); }
+    function tierDup(i, j) { const t = site.packages[i].tiers; t.splice(j + 1, 0, Object.assign(clone(t[j]), { label: t[j].label + ' (نسخة)' })); markDirty(); renderCms(); }
+    function tierDel(i, j) { if (!confirm('حذف هذا النوع؟')) return; site.packages[i].tiers.splice(j, 1); markDirty(); renderCms(); }
+    function tierMove(i, j, d) { const a = site.packages[i].tiers, k = j + d; if (k < 0 || k >= a.length) return; [a[j], a[k]] = [a[k], a[j]]; markDirty(); renderCms(); }
 
     /* ---------- محرر المعرض ---------- */
     function galleryEditor() {
@@ -1586,6 +1921,10 @@
             if (el.type === 'number') val = Number(val) || 0;
             item[d.k] = val;
             if (d.k === 'icon') { const pv = el.parentElement.querySelector('[data-icon-preview]'); if (pv) pv.innerHTML = icon(val, 'w-5 h-5'); }
+        } else if (d.pkg !== undefined && d.t !== undefined) {
+            const t = site.packages[Number(d.pkg)] && site.packages[Number(d.pkg)].tiers[Number(d.t)];
+            if (!t) return;
+            t[d.k] = el.type === 'number' ? (Number(val) || 0) : val;
         } else if (d.proj !== undefined) {
             const p = site.projects[Number(d.proj)];
             if (!p) return;
@@ -1607,7 +1946,15 @@
     function validateBeforeSave() {
         const errors = [];
         if (!site.packages.length) errors.push('أضف باقة واحدة على الأقل.');
-        site.packages.forEach((p, i) => { if (!String(p.title).trim()) errors.push(`الباقة #${i + 1} بدون اسم.`); });
+        site.packages.forEach((p, i) => {
+            if (!String(p.title).trim()) errors.push(`الباقة #${i + 1} بدون اسم.`);
+            (p.tiers || []).forEach((t, j) => {
+                if (!String(t.label).trim()) errors.push(`الباقة #${i + 1}، النوع #${j + 1} بدون اسم.`);
+                if (t.unit_price > 0 && !String(t.unit_label).trim()) errors.push(`الباقة #${i + 1}، النوع "${t.label}": أضف اسم الوحدة (مثال: منتج / ساعة / م²).`);
+                if (t.max && t.min && t.max < t.min) errors.push(`الباقة #${i + 1}، النوع "${t.label}": أعلى كمية أقل من أقل كمية.`);
+            });
+            if (p.quote_enabled && !String(p.quote_label).trim()) errors.push(`الباقة #${i + 1}: اكتب اسم خيار عرض السعر.`);
+        });
         site.projects.forEach((p, i) => p.media.forEach((m, j) => {
             if (String(m.url).trim() && !safeUrl(m.url)) errors.push(`المشروع #${i + 1}، العنصر #${j + 1}: الرابط يجب أن يبدأ بـ https://`);
         }));
