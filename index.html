@@ -664,9 +664,54 @@
         </div>
     </div>
 
+    <!-- نافذة دخول الإدارة (كلمة المرور تُرسل للسيرفر فقط ولا تُحفظ في الكود) -->
+    <div id="adminLoginModal" class="hidden fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm items-center justify-center p-4">
+        <form onsubmit="submitAdminLogin(event)" class="bg-[#0e0e0e] border border-neutral-800 rounded-3xl p-8 w-full max-w-sm text-center shadow-2xl">
+            <div class="text-3xl mb-3">🔒</div>
+            <h3 class="text-xl font-black text-white mb-2">دخول لوحة الإدارة</h3>
+            <p class="text-xs text-neutral-500 mb-5">أدخل كلمة مرور الإدارة</p>
+            <input id="adminPasswordInput" type="password" autocomplete="current-password" required
+                   class="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-white text-center focus:outline-none focus:border-[#e6dfd3]" dir="ltr">
+            <div id="adminLoginError" class="text-red-400 text-xs font-bold min-h-[1.25rem] mt-3"></div>
+            <div class="flex gap-3 mt-3">
+                <button id="adminLoginBtn" type="submit" class="flex-1 btn-champagne py-3 rounded-full text-sm font-extrabold">دخول</button>
+                <button type="button" onclick="closeAdminLogin()" class="flex-1 bg-neutral-900 hover:bg-neutral-800 text-neutral-300 py-3 rounded-full text-sm font-bold">إلغاء</button>
+            </div>
+        </form>
+    </div>
+
     <script>
-        const ADMIN_PIN = "1234";
         const GOOGLE_SHEET_WEBHOOK = "https://script.google.com/macros/s/AKfycbyQE1-JbPNU0O_GuPWXyT9yVAMTT8yq9CEENkjJ_ABnDsb_YwdKVHpLhUQ_dzXg9_4jew/exec";
+
+        // ===== الأمان: لا توجد كلمة مرور داخل الكود — التحقق يتم في Google Apps Script =====
+        let adminToken = sessionStorage.getItem('bancam_admin_token') || '';
+
+        async function apiPost(payload) {
+            const res = await fetch(GOOGLE_SHEET_WEBHOOK, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            });
+            return res.json();
+        }
+
+        function escapeHtml(v) {
+            return String(v == null ? '' : v)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function setAdminToken(token) {
+            adminToken = token || '';
+            if (adminToken) sessionStorage.setItem('bancam_admin_token', adminToken);
+            else sessionStorage.removeItem('bancam_admin_token');
+        }
+
+        function handleUnauthorized() {
+            setAdminToken('');
+            alert("انتهت جلسة الإدارة. سجّل الدخول مرة أخرى.");
+            exitAdmin();
+        }
 
         const defaultPolicyConfig = {
             licenseNum: "096387355-FL",
@@ -1407,15 +1452,18 @@
             renderSiteFromConfig();
 
             try {
-                await fetch(GOOGLE_SHEET_WEBHOOK, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({ action: "saveConfig", config: siteConfig })
-                });
-                alert("تم حفظ جميع التعديلات (بما فيها الشروط وسياسة الموقع) ونشرها بنجاح ✓");
+                const r = await apiPost({ action: "saveConfig", token: adminToken, config: siteConfig });
+                if (r && r.ok) {
+                    alert("تم حفظ جميع التعديلات (بما فيها الشروط وسياسة الموقع) ونشرها بنجاح ✓");
+                } else if (r && r.error === 'unauthorized') {
+                    handleUnauthorized();
+                } else if (r && r.error === 'config_too_large') {
+                    alert("حجم الإعدادات كبير جداً (غالباً بسبب كثرة صور المعرض). قلّل عدد الصور ثم أعد الحفظ.");
+                } else {
+                    alert("تعذّر النشر على السيرفر. التعديلات محفوظة على هذا الجهاز فقط.");
+                }
             } catch (e) {
-                alert("تم الحفظ بنجاح!");
+                alert("تعذّر الاتصال بالسيرفر. التعديلات محفوظة على هذا الجهاز فقط.");
             }
 
             btn.innerText = "💾 حفظ ونشر جميع التعديلات الآن";
@@ -1437,18 +1485,63 @@
             }
         }
 
+        function showAdminView() {
+            document.getElementById('clientView').classList.add('hidden');
+            document.getElementById('adminView').classList.remove('hidden');
+            loadCloudData();
+        }
+
         function promptAdminLogin() {
-            const pin = prompt("أدخل رمز المرور الخاص بلوحة الإدارة:");
-            if (pin === ADMIN_PIN) {
-                document.getElementById('clientView').classList.add('hidden');
-                document.getElementById('adminView').classList.remove('hidden');
-                loadCloudData();
-            } else if (pin !== null) {
-                alert("رمز المرور غير صحيح!");
+            if (adminToken) return showAdminView();
+            const m = document.getElementById('adminLoginModal');
+            document.getElementById('adminLoginError').innerText = '';
+            document.getElementById('adminPasswordInput').value = '';
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+            setTimeout(() => document.getElementById('adminPasswordInput').focus(), 50);
+        }
+
+        function closeAdminLogin() {
+            const m = document.getElementById('adminLoginModal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        async function submitAdminLogin(e) {
+            e.preventDefault();
+            const btn = document.getElementById('adminLoginBtn');
+            const errBox = document.getElementById('adminLoginError');
+            const password = document.getElementById('adminPasswordInput').value;
+            if (!password) return;
+            btn.disabled = true;
+            btn.innerText = '⏳ جاري التحقق...';
+            errBox.innerText = '';
+            try {
+                const r = await apiPost({ action: 'login', password });
+                if (r && r.ok && r.token) {
+                    setAdminToken(r.token);
+                    closeAdminLogin();
+                    showAdminView();
+                } else if (r && r.error === 'locked') {
+                    errBox.innerText = 'محاولات خاطئة كثيرة. حاول بعد 15 دقيقة.';
+                } else if (r && r.error === 'password_not_set') {
+                    errBox.innerText = 'لم يتم ضبط كلمة المرور في Apps Script بعد.';
+                } else {
+                    errBox.innerText = 'كلمة المرور غير صحيحة.';
+                }
+            } catch (err) {
+                errBox.innerText = 'تعذّر الاتصال بالسيرفر. حاول مرة أخرى.';
             }
+            document.getElementById('adminPasswordInput').value = '';
+            btn.disabled = false;
+            btn.innerText = 'دخول';
         }
 
         function exitAdmin() {
+            if (adminToken) { apiPost({ action: 'logout', token: adminToken }).catch(() => {}); }
+            setAdminToken('');
+            currentLoadedBookings = [];
+            document.getElementById('bookingsTableBody').innerHTML = '';
             window.location.hash = '';
             document.getElementById('adminView').classList.add('hidden');
             document.getElementById('clientView').classList.remove('hidden');
@@ -1531,12 +1624,8 @@
             };
 
             try {
-                await fetch(GOOGLE_SHEET_WEBHOOK, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify(bookingData)
-                });
+                const r = await apiPost(Object.assign({ action: 'booking' }, bookingData));
+                if (r && r.ok && r.ticketId) bookingData.ticketId = r.ticketId;
             } catch (err) {}
 
             const waText = `مرحباً، أود تأكيد حجز التصوير لدى BANCAM:%0A🔖 التذكرة: ${bookingData.ticketId}%0A👤 الاسم: ${bookingData.name}%0A📦 الباقة: ${bookingData.pkgName}%0A📅 التاريخ: ${bookingData.shootDate} (${bookingData.shootTime})%0A💰 الإجمالي: ${bookingData.total}`;
@@ -1550,18 +1639,30 @@
         }
 
         async function loadCloudData() {
-            const tbody = document.getElementById('bookingsTableBody');
+            // 1) الإعدادات العامة (متاحة للجميع — لا تحتوي بيانات عملاء)
             try {
                 const res = await fetch(GOOGLE_SHEET_WEBHOOK);
                 const data = await res.json();
-
                 if (data && data.config && data.config.packages) {
                     siteConfig = normalizeSiteConfig(data.config);
                     localStorage.setItem('studio_cms_config', JSON.stringify(siteConfig));
                     renderSiteFromConfig();
                 }
+            } catch (e) {}
 
-                const rawRows = Array.isArray(data) ? data : (data.bookings || []);
+            // 2) الحجوزات — للمدير فقط وبـ token صالح
+            if (!adminToken || document.getElementById('adminView').classList.contains('hidden')) return;
+            const tbody = document.getElementById('bookingsTableBody');
+            tbody.innerHTML = '<tr><td colspan="9" class="p-10 text-center text-neutral-500">جاري تحميل الحجوزات...</td></tr>';
+            try {
+                const data = await apiPost({ action: 'getBookings', token: adminToken });
+                if (!data || !data.ok) {
+                    if (data && data.error === 'unauthorized') return handleUnauthorized();
+                    tbody.innerHTML = '<tr><td colspan="9" class="p-10 text-center text-red-400">تعذّر تحميل الحجوزات.</td></tr>';
+                    return;
+                }
+
+                const rawRows = data.bookings || [];
                 const rows = rawRows.filter(r => r[0] && String(r[0]).startsWith('BK-')).reverse().map(r => ({
                     ticketId: r[0], dateCreated: r[1] || '-', name: r[2] || '-', phone: String(r[3] || ''),
                     pkgName: r[4] || '-', locName: r[5] || '-', shootDate: r[6] ? String(r[6]).split('T')[0] : '-',
@@ -1574,27 +1675,36 @@
                     return;
                 }
 
-                tbody.innerHTML = rows.map(b => `
+                tbody.innerHTML = rows.map(b => {
+                    const waPhone = b.phone.replace(/[^\d]/g, '').replace(/^0/, '966');
+                    return `
                     <tr class="hover:bg-neutral-900/50">
-                        <td class="p-4 font-mono text-[#e6dfd3] font-bold">${b.ticketId}</td>
-                        <td class="p-4 text-xs text-neutral-400">${b.dateCreated}</td>
-                        <td class="p-4 font-bold text-white">${b.name}</td>
-                        <td class="p-4 text-neutral-300" dir="ltr">${b.phone}</td>
-                        <td class="p-4"><div>${b.pkgName}</div><div class="text-xs text-neutral-400">${b.locName}</div></td>
-                        <td class="p-4"><div>${b.shootDate}</div><div class="text-xs text-neutral-400">${b.shootTime}</div></td>
-                        <td class="p-4 text-xs text-[#e6dfd3]">${b.addons}</td>
-                        <td class="p-4 font-extrabold text-emerald-400">${b.total}</td>
-                        <td class="p-4"><a href="https://wa.me/${b.phone.replace(/^0/, '966')}" target="_blank" class="bg-emerald-500/15 text-emerald-400 px-3 py-1.5 rounded-full text-xs font-bold">مراسلة 💬</a></td>
-                    </tr>
-                `).join('');
-            } catch (e) {}
+                        <td class="p-4 font-mono text-[#e6dfd3] font-bold">${escapeHtml(b.ticketId)}</td>
+                        <td class="p-4 text-xs text-neutral-400">${escapeHtml(b.dateCreated)}</td>
+                        <td class="p-4 font-bold text-white">${escapeHtml(b.name)}</td>
+                        <td class="p-4 text-neutral-300" dir="ltr">${escapeHtml(b.phone)}</td>
+                        <td class="p-4"><div>${escapeHtml(b.pkgName)}</div><div class="text-xs text-neutral-400">${escapeHtml(b.locName)}</div></td>
+                        <td class="p-4"><div>${escapeHtml(b.shootDate)}</div><div class="text-xs text-neutral-400">${escapeHtml(b.shootTime)}</div></td>
+                        <td class="p-4 text-xs text-[#e6dfd3]">${escapeHtml(b.addons)}</td>
+                        <td class="p-4 font-extrabold text-emerald-400">${escapeHtml(b.total)}</td>
+                        <td class="p-4"><a href="https://wa.me/${waPhone}" target="_blank" rel="noopener" class="bg-emerald-500/15 text-emerald-400 px-3 py-1.5 rounded-full text-xs font-bold">مراسلة 💬</a></td>
+                    </tr>`;
+                }).join('');
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="9" class="p-10 text-center text-red-400">تعذّر الاتصال بالسيرفر.</td></tr>';
+            }
         }
 
         function exportCSV() {
             if (!currentLoadedBookings.length) return alert("لا توجد بيانات لتصديرها!");
             let csv = "\uFEFFرقم التذكرة,تاريخ الطلب,العميل,الجوال,الباقة,الموقع,تاريخ التصوير,الفترة,الإضافات,الإجمالي\n";
+            const cell = v => {
+                let t = String(v == null ? '' : v);
+                if (/^[=+\-@]/.test(t)) t = "'" + t;
+                return '"' + t.replace(/"/g, '""') + '"';
+            };
             currentLoadedBookings.forEach(b => {
-                csv += `"${b.ticketId}","${b.dateCreated}","${b.name}","${b.phone}","${b.pkgName}","${b.locName}","${b.shootDate}","${b.shootTime}","${b.addons}","${b.total}"\n`;
+                csv += [b.ticketId, b.dateCreated, b.name, b.phone, b.pkgName, b.locName, b.shootDate, b.shootTime, b.addons, b.total].map(cell).join(',') + "\n";
             });
             const link = document.createElement("a");
             link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
