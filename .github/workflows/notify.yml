@@ -1,0 +1,72 @@
+name: Notify Discord
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Send changes
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          WHO: ${{ github.actor }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          cat > /tmp/notify.py << 'EOF'
+          import os, json, subprocess, fnmatch
+
+          def git(*args):
+              return subprocess.run(["git", *args], capture_output=True)
+
+          before, after = os.environ["BEFORE"], os.environ["AFTER"]
+          # أول رفع أو force push: قارن مع الكومت السابق
+          if git("cat-file", "-e", before + "^{commit}").returncode != 0:
+              before = after + "~1"
+              if git("cat-file", "-e", before).returncode != 0:
+                  before = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+          # ملفات ما تنرسل لأنها ممكن تحتوي أسرار
+          SECRET = [".env*", "*.env", "*.pem", "*.key", "*config*", "*secret*"]
+
+          def send(text, files=()):
+              cmd = ["curl", "-sS", "--fail-with-body", "--retry", "3",
+                     "--form-string", "payload_json=" + json.dumps(
+                         {"content": text[:1900], "allowed_mentions": {"parse": []}})]
+              for i, (path, name) in enumerate(files):
+                  cmd += ["-F", f'files[{i}]=@{path};filename="{name}"']
+              subprocess.run(cmd + [os.environ["WEBHOOK"]], check=True)
+
+          out = git("diff", "--name-only", "--no-renames", "-z", before, after).stdout
+          for f in filter(None, out.decode().split("\0")):
+              who = f"👤 {os.environ['WHO']} | 🌿 {os.environ['BRANCH']}\n📄 `{f}`"
+              base = os.path.basename(f)
+              if any(fnmatch.fnmatch(base.lower(), p) for p in SECRET):
+                  send(who + "\nتعدل (المحتوى مخفي للحماية)")
+                  continue
+
+              safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in base)
+              files = []
+              for label, rev in (("old", before), ("new", after)):
+                  r = git("show", f"{rev}:{f}")
+                  if r.returncode == 0 and len(r.stdout) < 2_000_000:
+                      path = f"/tmp/{label}"
+                      open(path, "wb").write(r.stdout)
+                      files.append((path, f"{label}_{safe}"))
+
+              diff = git("diff", "--no-renames", before, after, "--", f).stdout
+              if 0 < len(diff) < 2_000_000:
+                  open("/tmp/diff", "wb").write(diff)
+                  files.append(("/tmp/diff", f"changes_{safe}.diff"))
+
+              send(who, files)
+          EOF
+          python3 /tmp/notify.py
