@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0B0F17">
+  <title>حسابي | BANCAM</title>
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&family=Montserrat:wght@600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/portal/portal.css">
+</head>
+<body>
+  <header class="top"><div>
+    <a href="/" aria-label="BANCAM، الصفحة الرئيسية"><img src="/logo/bancam-logo-white.svg" alt="BANCAM"></a>
+    <nav><span id="who" class="muted"></span><button id="logout" class="btn small" hidden>خروج</button></nav>
+  </div></header>
+  <main id="app" aria-live="polite"><p class="muted">جاري التحميل...</p></main>
+  <noscript><p>تحتاج هذه الصفحة إلى تفعيل JavaScript.</p></noscript>
+  <script src="/portal/config.js"></script>
+  <script src="/portal/supabase.js"></script>
+  <script src="/portal/common.js"></script>
+  <script src="/account/account.js"></script>
+</body>
+</html>

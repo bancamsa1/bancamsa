@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://bancamsa.com/sitemap.xml

@@ -1,0 +1,7 @@
+# توحيد النطاق: كل زيارات www تتحول إلى https://bancamsa.com (Netlify يفرض HTTPS تلقائياً)
+https://www.bancamsa.com/*   https://bancamsa.com/:splat   301!
+http://www.bancamsa.com/*    https://bancamsa.com/:splat   301!
+
+# روابط مختصرة للمشاركة في السوشيال وواتساب
+/policy    /#policy    302
+/terms     /#terms     302
